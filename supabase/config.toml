@@ -1,0 +1,2 @@
+[functions.ip-dashboard]
+verify_jwt = false
