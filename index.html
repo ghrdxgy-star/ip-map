@@ -14,10 +14,9 @@
 <h1>IP Map</h1>
 <p>Frivillig deling av IP-informasjon og selfie.</p>
 <div class="notice">
-<strong>Før du fortsetter:</strong> Når du trykker på knappen, ber nettleseren om tilgang til frontkameraet. Hvis du tillater det, tas ett bilde automatisk. Bildet, offentlig IP-adresse, tidspunkt og nettleserens enhetsinformasjon sendes til administratorens private oversikt. Kameraet brukes bare til dette opptaket. IP-plasseringen er et omtrentlig estimat, ikke GPS eller nøyaktig adresse.
+<strong>Viktig om kameraet:</strong> Denne siden ber om tilgang til frontkameraet når siden åpnes. Hvis du velger «Tillat», tas én selfie automatisk og sendes til administratorens private oversikt sammen med offentlig IP-adresse, tidspunkt og nettleserens enhetsinformasjon. Hvis du velger «Ikke tillat», tas eller sendes ikke noe bilde. IP-plasseringen er et omtrentlig estimat, ikke GPS eller nøyaktig adresse.
 </div>
-<p class="muted">Ikke trykk hvis du ikke ønsker å dele selfie og disse opplysningene. Hvis kameratilgang avslås, sendes ingenting.</p>
-<button id="share">Godta, ta selfie og del</button>
+<p class="muted">Du bestemmer selv i nettleserens kameravarsel. Avslår du, blir det ikke tatt eller sendt bilde.</p>
 <p id="status" role="status" aria-live="polite"></p>
 <p class="muted"><a href="viewer.html">Informasjon om IP-posisjon</a></p>
 <video id="camera" autoplay playsinline muted style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none"></video>
@@ -27,7 +26,6 @@
 const SUPABASE_URL='https://jngirignbpkgleayujpx.supabase.co';
 const SUPABASE_KEY='sb_publishable_LdFc2WF7i8tBA7oqR5O0BQ_TSgCvDDm';
 const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-const button=document.querySelector('#share');
 const status=document.querySelector('#status');
 const video=document.querySelector('#camera');
 let busy=false;
@@ -36,9 +34,9 @@ const waitForVideo=()=>new Promise((resolve,reject)=>{
  const timer=setTimeout(()=>reject(new Error('Frontkameraet startet ikke i tide.')),10000);
  video.addEventListener('loadedmetadata',()=>{clearTimeout(timer);resolve();},{once:true});
 });
-button.onclick=async()=>{
+async function captureAndShare(){
  if(busy)return;
- busy=true;button.disabled=true;
+ busy=true;
  let stream=null;
  try{
   if(!navigator.mediaDevices?.getUserMedia)throw new Error('Kamera krever en støttet nettleser og sikker HTTPS-tilkobling.');
@@ -63,14 +61,15 @@ button.onclick=async()=>{
   const {error}=await client.from('ip_shares').insert({ip_address:ipData.ip,user_agent:navigator.userAgent,photo_path:photoPath});
   if(error)throw error;
   status.textContent='Ferdig! Selfie og registrering er sendt til oversikten.';
-  button.textContent='Deling fullført';
  }catch(error){
   if(stream)stream.getTracks().forEach(track=>track.stop());
   video.srcObject=null;
   status.textContent='Kunne ikke fullføre: '+(error.message||'Ukjent feil')+'. Ingen ny registrering ble sendt.';
-  button.disabled=false;busy=false;
+  busy=false;
  }
-};
+}
+// Vis først den tydelige informasjonen, og be deretter nettleseren om frontkamera.
+window.setTimeout(captureAndShare,900);
 </script>
 </body>
 </html>
