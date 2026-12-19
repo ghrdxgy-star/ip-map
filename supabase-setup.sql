@@ -15,4 +15,6 @@ with check (
   length(ip_address) between 7 and 45
 );
 
+alter table public.ip_shares add column if not exists user_agent text;
+
 -- Ingen SELECT-policy: besøkende kan ikke lese IP-listen. Admin leser via Edge Function.
