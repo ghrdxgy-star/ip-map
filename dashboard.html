@@ -35,7 +35,7 @@ document.querySelector('#loginForm').addEventListener('submit',async(e)=>{
 });
 document.querySelector('#signOut').onclick=()=>{password='';rows.replaceChildren();markers?.clearLayers();app.classList.add('hidden');login.classList.remove('hidden');loginStatus.textContent='Logget ut.';};
 document.querySelector('#refresh').onclick=()=>load(false).catch(e=>status.textContent=e.message);
-async function load(firstLogin){
+async function load(){
  status.textContent='Henter godkjente delinger…';
  const response=await fetch(FUNCTION_URL,{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_KEY},body:JSON.stringify({password})});
  const result=await response.json();
