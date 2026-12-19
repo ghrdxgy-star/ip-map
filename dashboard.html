@@ -2,50 +2,52 @@
 <html lang="no">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101827">
-<title>IP Map – oversikt</title>
+<title>IP Map – admin</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#0b1220;color:#edf3ff;font:16px/1.5 system-ui,sans-serif;padding:20px}main{max-width:1000px;margin:auto}h1{font-size:clamp(27px,5vw,38px);margin:0 0 8px}p{color:#b9c8dc}.panel{background:#121e30;border:1px solid #263750;border-radius:18px;padding:20px;margin:16px 0}input{width:100%;padding:12px;border-radius:10px;border:1px solid #52647d;background:#0b1220;color:#fff;margin:6px 0 12px}button{border:0;border-radius:10px;padding:12px 16px;background:#60a5fa;color:#071426;font-weight:700;cursor:pointer;margin:4px}button.secondary{background:#263b56;color:#fff}#map{height:420px;min-height:300px;border-radius:14px}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:10px;border-bottom:1px solid #263750;overflow-wrap:anywhere}.muted{font-size:14px;color:#91a4bd}.hidden{display:none}.scroll{overflow:auto}
 </style>
 </head><body><main>
-<h1>IP Map – oversikt</h1><p>Kun innloggede brukere kan se delinger som besøkende har godkjent.</p>
+<h1>IP Map – admin</h1><p>Adminoversikt over besøkende som aktivt har godkjent deling.</p>
 <section class="panel" id="login">
-<h2>Logg inn</h2><label>E-post<input id="email" type="email" autocomplete="username"></label><label>Passord<input id="password" type="password" autocomplete="current-password"></label><button id="signIn">Logg inn</button><p id="loginStatus" role="status"></p>
-<p class="muted">Opprett kontoen din i Supabase Authentication først. Offentlig registrering bør være deaktivert.</p>
+<h2>Adminpassord</h2>
+<form id="loginForm"><label for="password">Passord</label><input id="password" type="password" autocomplete="current-password" required><button id="signIn" type="submit">Logg inn</button></form>
+<p id="loginStatus" role="status"></p>
 </section>
 <section id="app" class="hidden">
-<div class="panel"><button id="refresh">Oppdater oversikt</button><button class="secondary" id="signOut">Logg ut</button><p id="status" role="status">Laster…</p></div>
+<div class="panel"><button id="refresh">Oppdater oversikt</button><button class="secondary" id="signOut">Logg ut</button><p id="status" role="status">Klar.</p></div>
 <div class="panel"><h2>Omtrentlig kart</h2><div id="map"></div></div>
 <div class="panel"><h2>Delte IP-adresser</h2><div class="scroll"><table><thead><tr><th>IP-adresse</th><th>Omtrentlig område</th><th>Tidspunkt (UTC)</th></tr></thead><tbody id="rows"></tbody></table></div></div>
 <p class="muted">Plasseringene er IP-estimater, ikke GPS. Oversikten viser bare delinger som besøkende aktivt har godkjent.</p>
 </section>
 </main>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 const SUPABASE_URL='https://jngirignbpkgleayujpx.supabase.co';
 const SUPABASE_KEY='sb_publishable_LdFc2WF7i8tBA7oqR5O0BQ_TSgCvDDm';
-const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const FUNCTION_URL=SUPABASE_URL+'/functions/v1/ip-dashboard';
 const login=document.querySelector('#login'),app=document.querySelector('#app'),loginStatus=document.querySelector('#loginStatus'),status=document.querySelector('#status'),rows=document.querySelector('#rows');
-let map,markers;
-document.querySelector('#signIn').onclick=async()=>{
- loginStatus.textContent='Logger inn…';
- const {error}=await client.auth.signInWithPassword({email:document.querySelector('#email').value,password:document.querySelector('#password').value});
- if(error){loginStatus.textContent=error.message;return;} await showApp();
-};
-document.querySelector('#signOut').onclick=async()=>{await client.auth.signOut();app.classList.add('hidden');login.classList.remove('hidden');};
-document.querySelector('#refresh').onclick=load;
-async function showApp(){login.classList.add('hidden');app.classList.remove('hidden');if(!map){map=L.map('map').setView([59.9,10.7],5);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'&copy; OpenStreetMap'}).addTo(map);markers=L.layerGroup().addTo(map);}await load();}
-async function load(){
- status.textContent='Henter godkjente delinger…';rows.replaceChildren();markers.clearLayers();
- const {data,error}=await client.from('ip_shares').select('id,ip_address,created_at').order('created_at',{ascending:false}).limit(200);
- if(error){status.textContent='Feil: '+error.message;return;}
- if(!data.length){status.textContent='Ingen delinger ennå.';return;}
- for(const item of data){
+let password='',map,markers;
+document.querySelector('#loginForm').addEventListener('submit',async(e)=>{
+ e.preventDefault();password=document.querySelector('#password').value;loginStatus.textContent='Kontrollerer…';
+ try{await load(true);login.classList.add('hidden');app.classList.remove('hidden');document.querySelector('#password').value='';}
+ catch(err){password='';loginStatus.textContent=err.message;}
+});
+document.querySelector('#signOut').onclick=()=>{password='';rows.replaceChildren();markers?.clearLayers();app.classList.add('hidden');login.classList.remove('hidden');loginStatus.textContent='Logget ut.';};
+document.querySelector('#refresh').onclick=()=>load(false).catch(e=>status.textContent=e.message);
+async function load(firstLogin){
+ status.textContent='Henter godkjente delinger…';
+ const response=await fetch(FUNCTION_URL,{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_KEY},body:JSON.stringify({password})});
+ const result=await response.json();
+ if(!response.ok)throw new Error(result.error||'Innlogging mislyktes');
+ if(!map){map=L.map('map').setView([59.9,10.7],5);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'&copy; OpenStreetMap'}).addTo(map);markers=L.layerGroup().addTo(map);}
+ rows.replaceChildren();markers.clearLayers();
+ if(!result.data.length){status.textContent='Ingen delinger ennå.';return;}
+ for(const item of result.data){
   let place='Ukjent';
   try{const r=await fetch('https://ipwho.is/'+encodeURIComponent(item.ip_address));const d=await r.json();if(d.success){place=[d.city,d.region,d.country].filter(Boolean).join(', ')||'Ukjent';if(typeof d.latitude==='number'&&typeof d.longitude==='number')L.marker([d.latitude,d.longitude]).addTo(markers).bindPopup(item.ip_address+' – '+place);}}catch{}
   const tr=document.createElement('tr');for(const value of [item.ip_address,place,new Date(item.created_at).toLocaleString('no-NO',{timeZone:'UTC'})+' UTC']){const td=document.createElement('td');td.textContent=value;tr.append(td);}rows.append(tr);
  }
- status.textContent=data.length+' deling(er) vist. Maks 200.';
+ status.textContent=result.data.length+' deling(er) vist. Maks 200.';
 }
-(async()=>{const {data}=await client.auth.getSession();if(data.session)await showApp();})();
 </script></body></html>
