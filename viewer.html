@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="no">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <title>IP Map – omtrentlig posisjon</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <style>
+    *{box-sizing:border-box}body{margin:0;background:#0b1220;color:#edf3ff;font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;padding:24px}
+    main{max-width:900px;margin:auto}h1{font-size:clamp(26px,5vw,38px);margin:0 0 8px}p{color:#b9c8dc}
+    .panel{background:#121e30;border:1px solid #263750;border-radius:18px;padding:20px;margin:18px 0}
+    #map{height:min(60vh,520px);min-height:300px;border-radius:14px;background:#1b2c42}
+    a{color:#93c5fd}.muted{font-size:14px;color:#91a4bd}
+  </style>
+</head>
+<body>
+<main>
+  <h1>Omtrentlig IP-posisjon</h1>
+  <p>Denne plasseringen er beregnet fra en IP-adresse, ikke fra GPS.</p>
+  <section class="panel" id="details" aria-live="polite">Laster posisjonsinformasjon…</section>
+  <div id="map" aria-label="Kart over omtrentlig IP-posisjon"></div>
+  <p class="muted">IP-posisjoner kan være feil eller vise internettleverandørens knutepunkt. Kartet viser ikke en persons nøyaktige adresse.</p>
+  <p><a href="index.html">Tilbake til IP Map</a></p>
+</main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(async()=>{
+ const details=document.querySelector('#details');
+ const ip=new URLSearchParams(location.search).get('ip');
+ const valid=ip&&/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.|$)){4}$/.test(ip);
+ if(!valid){details.textContent='Lenken mangler en gyldig IPv4-adresse. Be avsenderen lage en ny lenke.';return;}
+ try{
+  const res=await fetch('https://ipwho.is/'+encodeURIComponent(ip));
+  const d=await res.json();
+  if(!d.success||typeof d.latitude!=='number'||typeof d.longitude!=='number')throw new Error('Fant ingen posisjon for denne IP-adressen.');
+  const parts=[d.city,d.region,d.country].filter(Boolean);
+  details.textContent='IP: '+ip+' · Område: '+(parts.join(', ')||'Ukjent');
+  const map=L.map('map').setView([d.latitude,d.longitude],9);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'&copy; OpenStreetMap'}).addTo(map);
+  L.marker([d.latitude,d.longitude]).addTo(map).bindPopup('Omtrentlig IP-posisjon').openPopup();
+ }catch(e){details.textContent='Kunne ikke hente posisjonen: '+e.message;}
+})();
+</script>
+</body></html>
