@@ -15,10 +15,4 @@ with check (
   length(ip_address) between 7 and 45
 );
 
-drop policy if exists "Signed-in dashboard may read shares" on public.ip_shares;
-create policy "Signed-in dashboard may read shares"
-on public.ip_shares for select
-to authenticated
-using (true);
-
--- Ingen offentlig SELECT-policy: anonyme besøkende kan ikke lese oversikten.
+-- Ingen SELECT-policy: besøkende kan ikke lese IP-listen. Admin leser via Edge Function.
