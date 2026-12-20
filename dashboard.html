@@ -48,12 +48,13 @@ deleteButton.addEventListener('click',async()=>{
   const response=await fetch(FUNCTION_URL,{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_KEY},body:JSON.stringify({password,action:'delete',id:selectedId})});
   const result=await response.json();
   if(!response.ok||!result.success)throw new Error(result.error||'Kunne ikke slette registreringen.');
+  const deleteWarning=result.warning||null;
   dataRows=dataRows.filter(row=>row.id!==selectedId);
   selectedId=null;
   if(marker){marker.remove();marker=null;}
   renderList();
-  if(dataRows.length){await selectEntry(dataRows[0]);status.textContent='Registreringen og bildet er slettet.';}
-  else{deleteButton.disabled=true;document.querySelector('#selectedTitle').textContent='Ingen registrering valgt';details.innerHTML='<div class="empty">Ingen delinger igjen.</div>';status.textContent='Registreringen og bildet er slettet. Listen er tom.';if(map)map.setView([59.9,10.7],5);}
+  if(dataRows.length){await selectEntry(dataRows[0]);status.textContent=deleteWarning||'Hele registreringen og eventuelt bilde er slettet.';}
+  else{deleteButton.disabled=true;document.querySelector('#selectedTitle').textContent='Ingen registrering valgt';details.innerHTML='<div class="empty">Ingen delinger igjen.</div>';status.textContent=deleteWarning||'Hele registreringen og eventuelt bilde er slettet. Listen er tom.';if(map)map.setView([59.9,10.7],5);}
  }catch(error){deleteButton.disabled=false;status.textContent=error.message||'Slettingen mislyktes.';}
 });
 function deviceInfo(ua=''){
