@@ -5,7 +5,7 @@
 <title>IP Map – admin</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
-*{box-sizing:border-box}body{margin:0;background:#0b1220;color:#edf3ff;font:16px/1.5 system-ui,sans-serif;padding:20px}main{max-width:1100px;margin:auto}h1{font-size:clamp(27px,5vw,38px);margin:0 0 8px}p{color:#b9c8dc}.panel{background:#121e30;border:1px solid #263750;border-radius:18px;padding:20px;margin:16px 0}input{width:100%;padding:12px;border-radius:10px;border:1px solid #52647d;background:#0b1220;color:#fff;margin:6px 0 12px}button{border:0;border-radius:10px;padding:12px 16px;background:#60a5fa;color:#071426;font-weight:700;cursor:pointer;margin:4px}button.secondary{background:#263b56;color:#fff}#map{height:420px;min-height:300px;border-radius:14px}.muted{font-size:14px;color:#91a4bd}.hidden{display:none}.layout{display:grid;grid-template-columns:minmax(260px,360px) 1fr;gap:16px}.list{display:grid;gap:8px;max-height:620px;overflow:auto}.entry{display:block;text-align:left;width:100%;margin:0;background:#17263a;color:#edf3ff;border:1px solid #314762;padding:13px;border-radius:12px}.entry.active{border-color:#60a5fa;background:#203854}.entry small{display:block;color:#b9c8dc;font-weight:400;margin-top:3px}.details{display:grid;gap:10px}.detailrow{padding:10px 12px;background:#0c1727;border-radius:10px;overflow-wrap:anywhere}.detailrow strong{display:block;color:#9eb6d2;font-size:12px;text-transform:uppercase;letter-spacing:.04em}.empty{color:#91a4bd;padding:16px;text-align:center}@media(max-width:760px){.layout{grid-template-columns:1fr}#map{height:340px}}
+*{box-sizing:border-box}body{margin:0;background:#0b1220;color:#edf3ff;font:16px/1.5 system-ui,sans-serif;padding:20px}main{max-width:1100px;margin:auto}h1{font-size:clamp(27px,5vw,38px);margin:0 0 8px}p{color:#b9c8dc}.panel{background:#121e30;border:1px solid #263750;border-radius:18px;padding:20px;margin:16px 0}input{width:100%;padding:12px;border-radius:10px;border:1px solid #52647d;background:#0b1220;color:#fff;margin:6px 0 12px}button{border:0;border-radius:10px;padding:12px 16px;background:#60a5fa;color:#071426;font-weight:700;cursor:pointer;margin:4px}button.secondary{background:#263b56;color:#fff}button.danger{background:#b42332;color:#fff}button:disabled{opacity:.45;cursor:not-allowed}#map{height:420px;min-height:300px;border-radius:14px}.muted{font-size:14px;color:#91a4bd}.hidden{display:none}.layout{display:grid;grid-template-columns:minmax(260px,360px) 1fr;gap:16px}.list{display:grid;gap:8px;max-height:620px;overflow:auto}.entry{display:block;text-align:left;width:100%;margin:0;background:#17263a;color:#edf3ff;border:1px solid #314762;padding:13px;border-radius:12px}.entry.active{border-color:#60a5fa;background:#203854}.entry small{display:block;color:#b9c8dc;font-weight:400;margin-top:3px}.details{display:grid;gap:10px}.detailrow{padding:10px 12px;background:#0c1727;border-radius:10px;overflow-wrap:anywhere}.detailrow strong{display:block;color:#9eb6d2;font-size:12px;text-transform:uppercase;letter-spacing:.04em}.empty{color:#91a4bd;padding:16px;text-align:center}@media(max-width:760px){.layout{grid-template-columns:1fr}#map{height:340px}}
 </style>
 </head><body><main>
 <h1>IP Map – admin</h1><p>Oversikt over besøkende som aktivt har godkjent deling.</p>
@@ -18,7 +18,7 @@
 <div class="panel"><button id="refresh">Oppdater oversikt</button><button class="secondary" id="signOut">Logg ut</button><p id="status" role="status">Klar.</p></div>
 <div class="layout">
  <section class="panel"><h2>Besøkende</h2><p class="muted">Trykk på en registrering for å vise detaljene og plasseringen på kartet.</p><div id="entries" class="list"></div></section>
- <section class="panel"><h2 id="selectedTitle">Velg en registrering</h2><div id="details" class="details"><div class="empty">Velg en person i listen for å vise kartet.</div></div><h3>Omtrentlig kartplassering</h3><div id="map"></div><p class="muted">IP-plassering er et estimat og ikke GPS eller en nøyaktig adresse.</p></section>
+ <section class="panel"><h2 id="selectedTitle">Velg en registrering</h2><button id="deleteSelected" class="danger" type="button" disabled>Slett valgt registrering</button><div id="details" class="details"><div class="empty">Velg en person i listen for å vise kartet.</div></div><h3>Omtrentlig kartplassering</h3><div id="map"></div><p class="muted">IP-plassering er et estimat og ikke GPS eller en nøyaktig adresse.</p></section>
 </div>
 </section>
 </main>
@@ -28,14 +28,34 @@ const SUPABASE_URL='https://jngirignbpkgleayujpx.supabase.co';
 const SUPABASE_KEY='sb_publishable_LdFc2WF7i8tBA7oqR5O0BQ_TSgCvDDm';
 const FUNCTION_URL=SUPABASE_URL+'/functions/v1/ip-dashboard';
 const login=document.querySelector('#login'),app=document.querySelector('#app'),loginStatus=document.querySelector('#loginStatus'),status=document.querySelector('#status'),entries=document.querySelector('#entries'),details=document.querySelector('#details');
-let password='',dataRows=[],map,marker,selectedId=null;
+let password='',dataRows=[],map,marker,selectedId=null;const deleteButton=document.querySelector('#deleteSelected');
 document.querySelector('#loginForm').addEventListener('submit',async(e)=>{
  e.preventDefault();password=document.querySelector('#password').value;loginStatus.textContent='Kontrollerer…';
  try{await load();login.classList.add('hidden');app.classList.remove('hidden');document.querySelector('#password').value='';setTimeout(()=>map?.invalidateSize(),100);}
  catch(err){password='';loginStatus.textContent=err.message;}
 });
-document.querySelector('#signOut').onclick=()=>{password='';dataRows=[];entries.replaceChildren();details.replaceChildren();selectedId=null;app.classList.add('hidden');login.classList.remove('hidden');loginStatus.textContent='Logget ut.';};
+document.querySelector('#signOut').onclick=()=>{password='';dataRows=[];entries.replaceChildren();details.replaceChildren();selectedId=null;deleteButton.disabled=true;app.classList.add('hidden');login.classList.remove('hidden');loginStatus.textContent='Logget ut.';};
+
 document.querySelector('#refresh').onclick=()=>load().catch(e=>status.textContent=e.message);
+deleteButton.addEventListener('click',async()=>{
+ if(selectedId===null)return;
+ const selected=dataRows.find(row=>row.id===selectedId);
+ if(!selected)return;
+ if(!confirm('Vil du slette registreringen for '+selected.ip_address+'? Både registreringen og det tilhørende bildet blir slettet permanent.'))return;
+ deleteButton.disabled=true;
+ status.textContent='Sletter registreringen…';
+ try{
+  const response=await fetch(FUNCTION_URL,{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_KEY},body:JSON.stringify({password,action:'delete',id:selectedId})});
+  const result=await response.json();
+  if(!response.ok||!result.success)throw new Error(result.error||'Kunne ikke slette registreringen.');
+  dataRows=dataRows.filter(row=>row.id!==selectedId);
+  selectedId=null;
+  if(marker){marker.remove();marker=null;}
+  renderList();
+  if(dataRows.length){await selectEntry(dataRows[0]);status.textContent='Registreringen og bildet er slettet.';}
+  else{deleteButton.disabled=true;document.querySelector('#selectedTitle').textContent='Ingen registrering valgt';details.innerHTML='<div class="empty">Ingen delinger igjen.</div>';status.textContent='Registreringen og bildet er slettet. Listen er tom.';if(map)map.setView([59.9,10.7],5);}
+ }catch(error){deleteButton.disabled=false;status.textContent=error.message||'Slettingen mislyktes.';}
+});
 function deviceInfo(ua=''){
  const s=ua.toLowerCase();let device='Ukjent enhet',os='Ukjent operativsystem',browser='Ukjent nettleser';
  if(/ipad/.test(s))device='iPad';else if(/iphone/.test(s))device='iPhone';else if(/ipod/.test(s))device='iPod';else if(/android/.test(s)&&/mobile/.test(s))device='Android-telefon';else if(/android/.test(s))device='Android-nettbrett';else if(/windows|macintosh|linux/.test(s))device='Datamaskin';
@@ -49,7 +69,7 @@ function deviceInfo(ua=''){
 }
 function addDetail(label,value){const box=document.createElement('div');box.className='detailrow';const strong=document.createElement('strong');strong.textContent=label;const span=document.createElement('span');span.textContent=value||'Ikke tilgjengelig';box.append(strong,span);details.append(box);}
 async function selectEntry(item){
- selectedId=item.id;renderList();document.querySelector('#selectedTitle').textContent='Valgt registrering';details.replaceChildren();
+ selectedId=item.id;deleteButton.disabled=false;renderList();document.querySelector('#selectedTitle').textContent='Valgt registrering';details.replaceChildren();
  const device=deviceInfo(item.user_agent||'');
  addDetail('IP-adresse',item.ip_address);addDetail('Enhet',device.device);addDetail('Operativsystem',device.os);addDetail('Nettleser',device.browser);addDetail('Registrert',new Date(item.created_at).toLocaleString('no-NO'));
  if(item.user_agent)addDetail('Nettleserdata',item.user_agent);
