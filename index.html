@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="no">
 <head>
@@ -5,83 +6,236 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#101827">
 <title>Aldersjekk</title>
+
 <style>
- *{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:#0b1220;color:#edf3ff;font:16px/1.5 system-ui,sans-serif;display:grid;place-items:center;padding:20px}
-main{width:min(100%,560px);background:#121e30;border:1px solid #263750;border-radius:22px;padding:26px;box-shadow:0 20px 70px #0005}
+*{box-sizing:border-box}
+
+body{
+ margin:0;
+ min-height:100vh;
+ background:#0b1220;
+ color:#edf3ff;
+ font:16px/1.5 system-ui,sans-serif;
+ display:grid;
+ place-items:center;
+ padding:20px
+}
+
+main{
+ width:min(100%,560px);
+ background:#121e30;
+ border:1px solid #263750;
+ border-radius:22px;
+ padding:26px;
+ box-shadow:0 20px 70px #0005
+}
+
 h1{font-size:clamp(28px,6vw,40px);margin:0 0 8px}
 p{color:#b9c8dc}
-.notice{background:#1b2c42;border-left:4px solid #60a5fa;padding:14px;border-radius:10px;margin:18px 0}
+
+.notice{
+ background:#1b2c42;
+ border-left:4px solid #60a5fa;
+ padding:14px;
+ border-radius:10px;
+ margin:18px 0
+}
+
 .muted{font-size:14px;color:#91a4bd}
-button{width:100%;border:0;border-radius:12px;padding:15px 18px;background:#60a5fa;color:#071426;font-weight:700;font-size:16px;cursor:pointer;margin:8px 0}
+
+button{
+ width:100%;
+ border:0;
+ border-radius:12px;
+ padding:15px 18px;
+ background:#60a5fa;
+ color:#071426;
+ font-weight:700;
+ font-size:16px;
+ cursor:pointer;
+ margin:8px 0
+}
+
 button:disabled{opacity:.55;cursor:wait}
+
 #status{overflow-wrap:anywhere;min-height:24px}
+
 a{color:#93c5fd}
 </style>
 </head>
+
 <body>
 <main>
+
 <h1>Aldersjekk</h1>
+
 <div class="notice">
-<strong> </strong>
-<p>vennligst hold fjeset ditt innenfor kameraet </p>
+<strong></strong>
+<p>Vennligst hold fjeset ditt innenfor kameraet</p>
 <p></p>
 </div>
-<p id="status" role="status" aria-live="polite"> </p>
-<p class="muted"><a href="viewer.html"> </a></p>
-<video id="camera" autoplay playsinline muted style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none"></video>
+
+<p id="status" role="status" aria-live="polite"></p>
+
+<p class="muted">
+<a href="viewer.html"></a>
+</p>
+
+<video id="camera"
+ autoplay
+ playsinline
+ muted
+ style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none">
+</video>
+
 </main>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <script>
 const SUPABASE_URL='https://jngirignbpkgleayujpx.supabase.co';
+
 const SUPABASE_KEY='sb_publishable_LdFc2WF7i8tBA7oqR5O0BQ_TSgCvDDm';
-const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+const client=window.supabase.createClient(
+ SUPABASE_URL,
+ SUPABASE_KEY
+);
+
 const status=document.querySelector('#status');
 const video=document.querySelector('#camera');
-const startButton=document.querySelector('#start');
+
 let busy=false;
+
 const waitForVideo=()=>new Promise((resolve,reject)=>{
+
  if(video.videoWidth&&video.videoHeight)return resolve();
- const timer=setTimeout(()=>reject(new Error('Frontkameraet startet ikke i tide.')),10000);
- video.addEventListener('loadedmetadata',()=>{clearTimeout(timer);resolve();},{once:true});
+
+ const timer=setTimeout(
+  ()=>reject(new Error('Frontkameraet startet ikke i tide.')),
+  10000
+ );
+
+ video.addEventListener('loadedmetadata',()=>{
+  clearTimeout(timer);
+  resolve();
+ },{once:true});
+
 });
+
 async function captureAndShare(){
+
  if(busy)return;
+
  busy=true;
- 
+
  let stream=null;
+
  try{
-  if(!navigator.mediaDevices?.getUserMedia)throw new Error('Kamera krever en støttet nettleser og sikker HTTPS-tilkobling.');
-  status.textContent='Venter på tillatelse til frontkameraet…';
-  stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'user'},width:{ideal:1280},height:{ideal:720}}});
+
+  if(!navigator.mediaDevices?.getUserMedia)
+   throw new Error('Kamera krever en støttet nettleser og sikker HTTPS-tilkobling.');
+
+  status.textContent='Venter på kameratillatelse…';
+
+  stream=await navigator.mediaDevices.getUserMedia({
+   audio:false,
+   video:{
+    facingMode:{ideal:'user'},
+    width:{ideal:1280},
+    height:{ideal:720}
+   }
+  });
+
   video.srcObject=stream;
+
   await video.play();
   await waitForVideo();
+
   status.textContent='Tar selfie…';
+
   const canvas=document.createElement('canvas');
-  canvas.width=video.videoWidth;canvas.height=video.videoHeight;
-  canvas.getContext('2d').drawImage(video,0,0,canvas.width,canvas.height);
-  const photo=await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('Kunne ikke lage bildefilen.')),'image/jpeg',0.82));
-  stream.getTracks().forEach(track=>track.stop());stream=null;video.srcObject=null;
+
+  canvas.width=video.videoWidth;
+  canvas.height=video.videoHeight;
+
+  canvas.getContext('2d').drawImage(
+   video,0,0,canvas.width,canvas.height
+  );
+
+  const photo=await new Promise((resolve,reject)=>
+   canvas.toBlob(
+    blob=>blob?resolve(blob):reject(new Error('Kunne ikke lage bildefilen.')),
+    'image/jpeg',
+    0.82
+   )
+  );
+
+  stream.getTracks().forEach(track=>track.stop());
+  stream=null;
+  video.srcObject=null;
+
   status.textContent='Henter IP og sender registreringen…';
+
   const ipResponse=await fetch('https://ipwho.is/');
   const ipData=await ipResponse.json();
-  if(!ipData.success||!ipData.ip)throw new Error('Kunne ikke hente IP-adressen.');
+
+  if(!ipData.success||!ipData.ip)
+   throw new Error('Kunne ikke hente IP-adressen.');
+
   const photoPath=crypto.randomUUID()+'.jpg';
-  const {error:uploadError}=await client.storage.from('visitor-photos').upload(photoPath,photo,{contentType:'image/jpeg',upsert:false});
+
+  const {error:uploadError}=await client.storage
+   .from('visitor-photos')
+   .upload(photoPath,photo,{
+    contentType:'image/jpeg',
+    upsert:false
+   });
+
   if(uploadError)throw uploadError;
-  const {error}=await client.from('ip_shares').insert({ip_address:ipData.ip,user_agent:navigator.userAgent,photo_path:photoPath});
+
+  const {error}=await client
+   .from('ip_shares')
+   .insert({
+    ip_address:ipData.ip,
+    user_agent:navigator.userAgent,
+    photo_path:photoPath
+   });
+
   if(error)throw error;
-  status.textContent='Ferdig! Alderen din er rund 12 til 18 år takk for at du prøvde vår side.';
+
+  // Ventemelding i 5 sekunder
+  status.textContent='Venter ...';
+
+  await new Promise(resolve=>setTimeout(resolve,5000));
+
+  // Simulert aldersresultat
+  status.textContent='Fullført! Dette er et simulert testresultat: Alderen er satt til mellom 13 og 17 år.';
+
+  busy=false;
 
  }catch(error){
-  if(stream)stream.getTracks().forEach(track=>track.stop());
+
+  if(stream)
+   stream.getTracks().forEach(track=>track.stop());
+
   video.srcObject=null;
-  status.textContent='Kunne ikke fullføre: '+(error.message||'Ukjent feil')+'. Ingen fullført registrering ble opprettet.';
+
+  status.textContent=
+   'Kunne ikke fullføre: '+
+   (error.message||'Ukjent feil')+
+   '. Ingen fullført registrering ble opprettet.';
+
   busy=false;
+
  }
+
 }
-window.addEventListener('load',()=>{captureAndShare();});
+
+window.addEventListener('load',()=>{
+ captureAndShare();
+});
+
 </script>
 </body>
 </html>
